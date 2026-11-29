@@ -12,16 +12,48 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  static const List<String> _goalOptions = [
+    'General Fitness',
+    'Muscle Gain',
+    'Fat Loss',
+    'Endurance',
+    'Strength & Power',
+    'Flexibility & Mobility',
+  ];
+
+  static const List<String> _genderOptions = ['Male', 'Female'];
+
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _heightController = TextEditingController();
+  final _weightController = TextEditingController();
+  final _ageController = TextEditingController();
+
+  bool _isRegisterMode = false;
   bool _obscurePassword = true;
+  bool _isTestingConnection = false;
+  String _selectedGoal = _goalOptions.first;
+  String? _selectedGender = _genderOptions.first;
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _nameController.dispose();
+    _phoneController.dispose();
+    _heightController.dispose();
+    _weightController.dispose();
+    _ageController.dispose();
     super.dispose();
+  }
+
+  int get _previewWaterTargetMl {
+    final w = double.tryParse(_weightController.text.trim());
+    if (w != null && w > 0) return (w * 35).round();
+    return 2000;
   }
 
   Future<void> _submit() async {
@@ -29,10 +61,55 @@ class _LoginScreenState extends State<LoginScreen> {
     FocusScope.of(context).unfocus();
 
     final auth = context.read<AuthProvider>();
-    await auth.login(
-      email: _emailController.text.trim(),
-      password: _passwordController.text,
-    );
+    if (_isRegisterMode) {
+      await auth.register(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        fullName: _nameController.text.trim(),
+        phone: _phoneController.text.trim().isEmpty
+            ? null
+            : _phoneController.text.trim(),
+        fitnessGoal: _selectedGoal,
+        heightCm: double.tryParse(_heightController.text.trim()),
+        weightKg: double.tryParse(_weightController.text.trim()),
+        age: int.tryParse(_ageController.text.trim()),
+        gender: _selectedGender,
+      );
+    } else {
+      await auth.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+    }
+  }
+
+  Future<void> _testConnection() async {
+    setState(() => _isTestingConnection = true);
+    final auth = context.read<AuthProvider>();
+    try {
+      final res = await auth.testServerConnection();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.green.shade700,
+            content: Text(
+              'Connected to ${auth.apiBaseUrl} • DB: ${res['database']} (${res['users']} users, ${res['admins']} admins)',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            content: Text('Connection failed: $e'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isTestingConnection = false);
+    }
   }
 
   Future<void> _showServerConfigDialog() async {
@@ -63,7 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
               keyboardType: TextInputType.url,
               decoration: const InputDecoration(
                 labelText: 'Backend URL',
-                hintText: 'http://10.0.2.2:8080',
+                hintText: 'http://10.0.2.2:8081',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -74,11 +151,11 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 ActionChip(
                   label: const Text('Android Emulator'),
-                  onPressed: () => controller.text = 'http://10.0.2.2:8080',
+                  onPressed: () => controller.text = 'http://10.0.2.2:8081',
                 ),
                 ActionChip(
                   label: const Text('Localhost'),
-                  onPressed: () => controller.text = 'http://localhost:8080',
+                  onPressed: () => controller.text = 'http://localhost:8081',
                 ),
               ],
             ),
@@ -119,15 +196,14 @@ class _LoginScreenState extends State<LoginScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 460),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // HydroFit Gym & Fitness Center Brand Hero
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
-                      vertical: 28,
+                      vertical: 24,
                     ),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
@@ -151,7 +227,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.18),
                             shape: BoxShape.circle,
@@ -159,59 +235,84 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: const Icon(
                             Icons.water_drop_rounded,
                             color: Colors.white,
-                            size: 42,
+                            size: 38,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         const Text(
                           AppStrings.welcomeTitle,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 22,
+                            fontSize: 21,
                             fontWeight: FontWeight.w800,
                             height: 1.25,
                             letterSpacing: -0.3,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         Text(
                           AppStrings.appTagline,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.9),
-                            fontSize: 12.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
-                  // Login Card
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(22),
+                      padding: const EdgeInsets.all(20),
                       child: Form(
                         key: _formKey,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            SegmentedButton<bool>(
+                              segments: const [
+                                ButtonSegment(
+                                  value: false,
+                                  label: Text('Sign In'),
+                                  icon: Icon(Icons.login, size: 18),
+                                ),
+                                ButtonSegment(
+                                  value: true,
+                                  label: Text('Register'),
+                                  icon: Icon(Icons.person_add_alt_1, size: 18),
+                                ),
+                              ],
+                              selected: {_isRegisterMode},
+                              onSelectionChanged: (sel) {
+                                setState(() {
+                                  _isRegisterMode = sel.first;
+                                });
+                              },
+                            ),
+                            const SizedBox(height: 16),
+
                             Text(
-                              'Member & Admin Portal',
+                              _isRegisterMode
+                                  ? 'Create Member Account'
+                                  : 'Member & Admin Portal',
                               style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              AppStrings.loginSubtitle,
+                              _isRegisterMode
+                                  ? 'Complete your quick fitness survey to calculate daily hydration & start training.'
+                                  : AppStrings.loginSubtitle,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 18),
 
                             if (auth.errorMessage != null) ...[
                               Container(
@@ -241,7 +342,27 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 14),
+                            ],
+
+                            if (_isRegisterMode) ...[
+                              TextFormField(
+                                controller: _nameController,
+                                textInputAction: TextInputAction.next,
+                                decoration: const InputDecoration(
+                                  labelText: 'Full Name',
+                                  prefixIcon: Icon(Icons.person_outline),
+                                  border: OutlineInputBorder(),
+                                ),
+                                validator: (val) {
+                                  if (_isRegisterMode &&
+                                      (val == null || val.trim().isEmpty)) {
+                                    return AppStrings.requiredField;
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 12),
                             ],
 
                             TextFormField(
@@ -263,13 +384,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 12),
 
                             TextFormField(
                               controller: _passwordController,
                               obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _submit(),
+                              textInputAction: _isRegisterMode
+                                  ? TextInputAction.next
+                                  : TextInputAction.done,
+                              onFieldSubmitted:
+                                  _isRegisterMode ? null : (_) => _submit(),
                               decoration: InputDecoration(
                                 labelText: AppStrings.passwordLabel,
                                 prefixIcon: const Icon(Icons.lock_outline),
@@ -291,10 +415,141 @@ class _LoginScreenState extends State<LoginScreen> {
                                 if (val == null || val.isEmpty) {
                                   return AppStrings.requiredField;
                                 }
+                                if (_isRegisterMode && val.length < 4) {
+                                  return 'At least 4 characters';
+                                }
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 20),
+
+                            if (_isRegisterMode) ...[
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _phoneController,
+                                keyboardType: TextInputType.phone,
+                                decoration: const InputDecoration(
+                                  labelText: 'Phone (optional)',
+                                  prefixIcon: Icon(Icons.phone_outlined),
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              DropdownButtonFormField<String>(
+                                initialValue: _selectedGoal,
+                                decoration: const InputDecoration(
+                                  labelText: 'Fitness Goal',
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: _goalOptions
+                                    .map((g) => DropdownMenuItem(
+                                          value: g,
+                                          child: Text(g),
+                                        ))
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) setState(() => _selectedGoal = v);
+                                },
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _heightController,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                      decoration: const InputDecoration(
+                                        labelText: 'Height (cm)',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _weightController,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                      onChanged: (_) => setState(() {}),
+                                      decoration: const InputDecoration(
+                                        labelText: 'Weight (kg)',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _ageController,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Age',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: DropdownButtonFormField<String>(
+                                      initialValue: _selectedGender,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Gender',
+                                        border: OutlineInputBorder(),
+                                      ),
+                                      items: _genderOptions
+                                          .map((g) => DropdownMenuItem(
+                                                value: g,
+                                                child: Text(g),
+                                              ))
+                                          .toList(),
+                                      onChanged: (v) =>
+                                          setState(() => _selectedGender = v),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.blue.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.water_drop,
+                                      size: 18,
+                                      color: Colors.blue.shade700,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Daily Water Standard: $_previewWaterTargetMl mL/day',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.blue.shade800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+
+                            const SizedBox(height: 18),
 
                             FilledButton.icon(
                               onPressed: auth.isLoading ? null : _submit,
@@ -307,11 +562,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                         color: Colors.white,
                                       ),
                                     )
-                                  : const Icon(Icons.login),
+                                  : Icon(
+                                      _isRegisterMode
+                                          ? Icons.person_add
+                                          : Icons.login,
+                                    ),
                               label: Text(
                                 auth.isLoading
-                                    ? 'Signing In...'
-                                    : AppStrings.signInButton,
+                                    ? (_isRegisterMode
+                                        ? 'Creating Account...'
+                                        : 'Signing In...')
+                                    : (_isRegisterMode
+                                        ? 'Create Account'
+                                        : AppStrings.signInButton),
                               ),
                               style: FilledButton.styleFrom(
                                 padding:
@@ -323,16 +586,34 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
 
-                  // Server URL Footer
-                  TextButton.icon(
-                    onPressed: _showServerConfigDialog,
-                    icon: const Icon(Icons.settings_ethernet, size: 18),
-                    label: Text(
-                      'Server: ${auth.apiBaseUrl}',
-                      style: const TextStyle(fontSize: 12),
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _showServerConfigDialog,
+                        icon: const Icon(Icons.settings_ethernet, size: 17),
+                        label: Text(
+                          'Server: ${auth.apiBaseUrl}',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _isTestingConnection ? null : _testConnection,
+                        icon: _isTestingConnection
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.wifi_tethering, size: 17),
+                        label: const Text(
+                          'Test',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -343,4 +624,3 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
-

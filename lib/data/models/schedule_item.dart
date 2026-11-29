@@ -6,6 +6,8 @@ class ScheduleItem {
   final String title;
   final String? description;
   final int createdAt;
+  final List<String> exerciseIds; // Ordered list: first selected -> trained first
+  final List<int> restSecondsList; // Rest duration (sec) after exercise[i]
 
   const ScheduleItem({
     this.id,
@@ -15,6 +17,8 @@ class ScheduleItem {
     required this.title,
     this.description,
     required this.createdAt,
+    this.exerciseIds = const [],
+    this.restSecondsList = const [],
   });
 
   Map<String, dynamic> toMap() {
@@ -26,10 +30,14 @@ class ScheduleItem {
       'title': title,
       'description': description,
       'created_at': createdAt,
+      'exercise_ids': exerciseIds,
+      'rest_seconds_list': restSecondsList,
     };
   }
 
   factory ScheduleItem.fromMap(Map<String, dynamic> map) {
+    final rawIds = map['exercise_ids'] as List<dynamic>? ?? const [];
+    final rawRests = map['rest_seconds_list'] as List<dynamic>? ?? const [];
     return ScheduleItem(
       id: map['id'] as int?,
       dayOfWeek: map['day_of_week'] as int,
@@ -38,6 +46,30 @@ class ScheduleItem {
       title: map['title'] as String,
       description: map['description'] as String?,
       createdAt: map['created_at'] as int,
+      exerciseIds: rawIds.map((e) => e.toString()).toList(),
+      restSecondsList: rawRests.map((e) => (e as num).toInt()).toList(),
+    );
+  }
+
+  factory ScheduleItem.fromJson(Map<String, dynamic> json) {
+    final rawIds = json['exerciseIds'] as List<dynamic>? ?? const [];
+    final rawRests = json['restSecondsList'] as List<dynamic>? ?? const [];
+    final createdIso = json['createdAt'] as String?;
+    final parsedCreated = createdIso != null
+        ? (DateTime.tryParse(createdIso)?.millisecondsSinceEpoch ??
+            DateTime.now().millisecondsSinceEpoch)
+        : DateTime.now().millisecondsSinceEpoch;
+
+    return ScheduleItem(
+      id: (json['id'] as num?)?.toInt(),
+      dayOfWeek: (json['dayOfWeek'] as num?)?.toInt() ?? 1,
+      timeHour: (json['timeHour'] as num?)?.toInt() ?? 7,
+      timeMinute: (json['timeMinute'] as num?)?.toInt() ?? 0,
+      title: (json['title'] as String?) ?? '',
+      description: json['description'] as String?,
+      createdAt: parsedCreated,
+      exerciseIds: rawIds.map((e) => e.toString()).toList(),
+      restSecondsList: rawRests.map((e) => (e as num).toInt()).toList(),
     );
   }
 
@@ -49,6 +81,8 @@ class ScheduleItem {
     String? title,
     String? description,
     int? createdAt,
+    List<String>? exerciseIds,
+    List<int>? restSecondsList,
   }) {
     return ScheduleItem(
       id: id ?? this.id,
@@ -58,6 +92,8 @@ class ScheduleItem {
       title: title ?? this.title,
       description: description ?? this.description,
       createdAt: createdAt ?? this.createdAt,
+      exerciseIds: exerciseIds ?? this.exerciseIds,
+      restSecondsList: restSecondsList ?? this.restSecondsList,
     );
   }
 
@@ -88,4 +124,3 @@ class ScheduleItem {
     }
   }
 }
-

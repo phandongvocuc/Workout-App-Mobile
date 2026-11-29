@@ -9,7 +9,7 @@ class PrefsRepository {
   static const String _keyAuthToken = 'auth_token';
   static const String _keyUserJson = 'auth_user_json';
 
-  static const String defaultApiBaseUrl = 'http://10.0.2.2:8080';
+  static const String defaultApiBaseUrl = 'http://10.0.2.2:8081';
 
   final SharedPreferences _prefs;
 
@@ -70,7 +70,11 @@ class PrefsRepository {
 
   // Backend Server URL
   String getApiBaseUrl() {
-    return _prefs.getString(_keyApiBaseUrl) ?? defaultApiBaseUrl;
+    final saved = _prefs.getString(_keyApiBaseUrl);
+    if (saved == null || saved.isEmpty || saved == 'http://10.0.2.2:8080') {
+      return defaultApiBaseUrl;
+    }
+    return saved;
   }
 
   Future<void> setApiBaseUrl(String url) async {

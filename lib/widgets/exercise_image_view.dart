@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../data/repositories/prefs_repository.dart';
+import '../providers/auth_provider.dart';
 
 class ExerciseImageView extends StatelessWidget {
   final String assetPath;
@@ -7,6 +10,7 @@ class ExerciseImageView extends StatelessWidget {
   final double? height;
   final double? width;
   final BoxFit fit;
+  final String? baseUrlOverride;
 
   const ExerciseImageView({
     super.key,
@@ -16,6 +20,7 @@ class ExerciseImageView extends StatelessWidget {
     this.height,
     this.width,
     this.fit = BoxFit.cover,
+    this.baseUrlOverride,
   });
 
   IconData _getMuscleIcon(String muscle) {
@@ -37,49 +42,132 @@ class ExerciseImageView extends StatelessWidget {
     }
   }
 
+  String _resolveBaseUrl(BuildContext context) {
+    if (baseUrlOverride != null && baseUrlOverride!.isNotEmpty) {
+      return baseUrlOverride!;
+    }
+    try {
+      return context.read<AuthProvider>().apiBaseUrl;
+    } catch (_) {
+      return PrefsRepository.defaultApiBaseUrl;
+    }
+  }
+
+  bool _isRemoteHttpUrl(String path) {
+    final lower = path.trim().toLowerCase();
+    return lower.startsWith('http://') || lower.startsWith('https://');
+  }
+
+  bool _isBackendRelativeUrl(String path) {
+    return path.trim().startsWith('/api/');
+  }
+
+  bool _isLocalMachinePath(String path) {
+    final trimmed = path.trim();
+    if (trimmed.startsWith('file://')) return true;
+    // Windows drive path e.g. D:\... or C:/...
+    if (RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(trimmed)) return true;
+    // Unix absolute path not starting with /api/
+    if (trimmed.startsWith('/') && !trimmed.startsWith('/api/')) return true;
+    return false;
+  }
+
+  String _buildLocalProxyUrl(String baseUrl, String localPath) {
+    return '$baseUrl/api/media/local?path=${Uri.encodeComponent(localPath.trim())}';
+  }
+
+  Widget _buildPlaceholder(ColorScheme colorScheme) {
+    return Container(
+      height: height,
+      width: width,
+      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            _getMuscleIcon(muscleGroup),
+            size: (height != null && height! < 120) ? 36 : 48,
+            color: colorScheme.primary.withValues(alpha: 0.8),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: colorScheme.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              muscleGroup.toUpperCase(),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: colorScheme.primary,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNetworkImage(String url, ColorScheme colorScheme) {
+    return Image.network(
+      url,
+      height: height,
+      width: width,
+      fit: fit,
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return Container(
+          height: height,
+          width: width,
+          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+          child: const Center(
+            child: SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) => _buildPlaceholder(colorScheme),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final trimmed = assetPath.trim();
+    final baseUrl = _resolveBaseUrl(context);
 
+    if (trimmed.isEmpty) {
+      return _buildPlaceholder(colorScheme);
+    }
+
+    if (_isRemoteHttpUrl(trimmed)) {
+      return _buildNetworkImage(trimmed, colorScheme);
+    }
+
+    if (_isBackendRelativeUrl(trimmed)) {
+      return _buildNetworkImage('$baseUrl$trimmed', colorScheme);
+    }
+
+    if (_isLocalMachinePath(trimmed)) {
+      return _buildNetworkImage(_buildLocalProxyUrl(baseUrl, trimmed), colorScheme);
+    }
+
+    // Bundled asset first; if missing in APK, fall back to backend local-media proxy
     return Image.asset(
-      assetPath,
+      trimmed,
       height: height,
       width: width,
       fit: fit,
       errorBuilder: (context, error, stackTrace) {
-        // Aesthetic placeholder when asset GIF hasn't been added yet
-        return Container(
-          height: height,
-          width: width,
-          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                _getMuscleIcon(muscleGroup),
-                size: (height != null && height! < 120) ? 36 : 48,
-                color: colorScheme.primary.withValues(alpha: 0.8),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  muscleGroup.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: colorScheme.primary,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        return _buildNetworkImage(
+          _buildLocalProxyUrl(baseUrl, trimmed),
+          colorScheme,
         );
       },
     );

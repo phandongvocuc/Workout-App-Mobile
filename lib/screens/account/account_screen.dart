@@ -7,6 +7,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/notification_settings_provider.dart';
 import '../../providers/schedule_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../providers/water_provider.dart';
 import '../../widgets/health_metric_modal.dart';
 import 'edit_profile_dialog.dart';
 
@@ -26,6 +27,7 @@ class _AccountScreenState extends State<AccountScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<NotificationSettingsProvider>().checkPermissionStatus();
       context.read<AuthProvider>().refreshProfile();
+      context.read<WaterProvider>().loadWaterHistory();
     });
   }
 
@@ -48,12 +50,15 @@ class _AccountScreenState extends State<AccountScreen>
       builder: (_) => EditProfileDialog(user: user),
     );
     if (updated == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+      await context.read<WaterProvider>().loadWaterHistory();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profile updated successfully.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
     }
   }
 
@@ -103,6 +108,27 @@ class _AccountScreenState extends State<AccountScreen>
     }
   }
 
+  Future<void> _quickDrinkNormal(WaterProvider waterProvider, int amountMl) async {
+    try {
+      await waterProvider.logWater(
+        amountMl: amountMl,
+        drinkContext: 'NORMAL',
+        note: 'Logged from Account hydration tracker',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Logged +$amountMl mL water intake!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not log water: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -110,6 +136,7 @@ class _AccountScreenState extends State<AccountScreen>
     final themeProvider = context.watch<ThemeProvider>();
     final notifSettings = context.watch<NotificationSettingsProvider>();
     final auth = context.watch<AuthProvider>();
+    final waterProvider = context.watch<WaterProvider>();
     final user = auth.currentUser;
 
     return Scaffold(
@@ -119,7 +146,7 @@ class _AccountScreenState extends State<AccountScreen>
           children: [
             Text(AppStrings.accountTitle),
             Text(
-              'Profile, preferences & notifications',
+              'Profile, health targets, hydration & settings',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
             ),
           ],
@@ -128,7 +155,7 @@ class _AccountScreenState extends State<AccountScreen>
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
         children: [
-          // SECTION 0: MEMBER PROFILE
+          // SECTION 0: PERSONAL PROFILE (User & Admin)
           if (user != null) ...[
             _buildSectionHeader(
               icon: Icons.person_outline,
@@ -274,6 +301,104 @@ class _AccountScreenState extends State<AccountScreen>
                 weightKg: user.weightKg,
                 age: user.age,
                 gender: user.gender,
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // SECTION 0C: WATER HISTORY (PostgreSQL)
+            _buildSectionHeader(
+              icon: Icons.water_drop_outlined,
+              title: 'Water Intake History (PostgreSQL)',
+              colorScheme: colorScheme,
+            ),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${waterProvider.todayTotalMl} / ${waterProvider.dailyTargetMl} mL today',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                waterProvider.targetReached
+                                    ? 'Standard goal met (+${waterProvider.exceededMl} mL extra)'
+                                    : '${waterProvider.remainingMl} mL remaining to standard goal',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: waterProvider.targetReached
+                                      ? Colors.green.shade700
+                                      : colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Wrap(
+                          spacing: 6,
+                          children: [300, 500].map((ml) {
+                            return ActionChip(
+                              avatar: Icon(
+                                waterProvider.isWorkoutActive
+                                    ? Icons.lock_outline
+                                    : Icons.local_drink,
+                                size: 16,
+                              ),
+                              label: Text('+$ml mL'),
+                              onPressed: waterProvider.isWorkoutActive ||
+                                      waterProvider.isLogging
+                                  ? null
+                                  : () => _quickDrinkNormal(waterProvider, ml),
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    const Divider(height: 1),
+                    if (waterProvider.records.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Text('No hydration records yet.'),
+                      )
+                    else
+                      ...waterProvider.records.take(5).map((entry) {
+                        final ts =
+                            '${entry.recordedAt.month}/${entry.recordedAt.day} '
+                            '${entry.recordedAt.hour.toString().padLeft(2, '0')}:'
+                            '${entry.recordedAt.minute.toString().padLeft(2, '0')}';
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            entry.isWorkoutRest
+                                ? Icons.fitness_center
+                                : Icons.water_drop,
+                            size: 18,
+                            color: entry.isWorkoutRest ? Colors.teal : Colors.blue,
+                          ),
+                          title: Text(
+                            '+${entry.amountMl} mL (${entry.isWorkoutRest ? "Workout Rest" : "Normal"})',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            '$ts${entry.note != null ? " • ${entry.note}" : ""}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      }),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -527,7 +652,7 @@ class _AccountScreenState extends State<AccountScreen>
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Text(
-                            'Spring Boot + PostgreSQL • Local Weekly Schedule',
+                            'Spring Boot + PostgreSQL (workout_app)',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -545,7 +670,10 @@ class _AccountScreenState extends State<AccountScreen>
 
           // LOG OUT BUTTON
           FilledButton.tonalIcon(
-            onPressed: () => auth.logout(),
+            onPressed: () {
+              context.read<ScheduleProvider>().clear();
+              auth.logout();
+            },
             icon: Icon(Icons.logout, color: colorScheme.error),
             label: Text(
               AppStrings.logoutButton,

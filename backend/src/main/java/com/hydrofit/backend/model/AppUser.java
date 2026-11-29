@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "app_users")
+@Table(name = "\"user\"")
 public class AppUser {
 
     @Id
@@ -41,6 +41,9 @@ public class AppUser {
     @Column(length = 20)
     private String gender;
 
+    @Column(name = "daily_water_target_ml", nullable = false)
+    private Integer dailyWaterTargetMl = 2000;
+
     @Column(nullable = false, length = 20)
     private String role = "USER";
 
@@ -49,6 +52,14 @@ public class AppUser {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
+
+    public void recalculateWaterTarget() {
+        if (weightKg != null && weightKg > 0) {
+            this.dailyWaterTargetMl = (int) Math.round(weightKg * 35.0);
+        } else if (this.dailyWaterTargetMl == null || this.dailyWaterTargetMl <= 0) {
+            this.dailyWaterTargetMl = 2000;
+        }
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -83,6 +94,9 @@ public class AppUser {
     public String getGender() { return gender; }
     public void setGender(String gender) { this.gender = gender; }
 
+    public Integer getDailyWaterTargetMl() { return dailyWaterTargetMl; }
+    public void setDailyWaterTargetMl(Integer dailyWaterTargetMl) { this.dailyWaterTargetMl = dailyWaterTargetMl; }
+
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
 
@@ -92,4 +106,3 @@ public class AppUser {
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }
-

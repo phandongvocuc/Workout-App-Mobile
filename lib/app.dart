@@ -4,7 +4,6 @@ import 'core/strings.dart';
 import 'core/theme.dart';
 import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
-import 'screens/admin/admin_dashboard_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home_screen.dart';
 
@@ -16,14 +15,11 @@ class HydroFitApp extends StatelessWidget {
     final themeProvider = context.watch<ThemeProvider>();
     final authProvider = context.watch<AuthProvider>();
 
-    Widget home;
-    if (!authProvider.isAuthenticated) {
-      home = const LoginScreen();
-    } else if (authProvider.isAdmin) {
-      home = const AdminDashboardScreen();
-    } else {
-      home = const HomeScreen();
-    }
+    // Unified interface for both USER and ADMIN.
+    // Admins get Exercise CRUD controls inside the same app UI.
+    final Widget home = authProvider.isAuthenticated
+        ? const HomeScreen()
+        : const LoginScreen();
 
     return MaterialApp(
       title: AppStrings.businessName,

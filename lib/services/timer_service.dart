@@ -64,8 +64,8 @@ class TimerService extends ChangeNotifier {
         _timer = null;
 
         // Cancel fallback notification and trigger completion immediately
-        _notificationService.cancelTimerFallback();
-        _notificationService.showTimerCompleteInstant(_exerciseName);
+        _notificationService.cancelTimerFallback().catchError((_) {});
+        _notificationService.showTimerCompleteInstant(_exerciseName).catchError((_) {});
         notifyListeners();
       }
     });
@@ -101,8 +101,8 @@ class TimerService extends ChangeNotifier {
         timer.cancel();
         _timer = null;
 
-        _notificationService.cancelTimerFallback();
-        _notificationService.showTimerCompleteInstant(_exerciseName);
+        _notificationService.cancelTimerFallback().catchError((_) {});
+        _notificationService.showTimerCompleteInstant(_exerciseName).catchError((_) {});
         notifyListeners();
       }
     });
@@ -129,7 +129,7 @@ class TimerService extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
-    _notificationService.cancelTimerFallback();
+    _notificationService.cancelTimerFallback().catchError((_) {});
     super.dispose();
   }
 }

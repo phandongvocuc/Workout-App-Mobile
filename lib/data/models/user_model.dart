@@ -9,6 +9,7 @@ class UserModel {
   final double? weightKg;
   final int? age;
   final String? gender;
+  final int dailyWaterTargetMl;
   final String role; // 'ADMIN' or 'USER'
   final bool active;
   final String? createdAt;
@@ -24,6 +25,7 @@ class UserModel {
     this.weightKg,
     this.age,
     this.gender,
+    this.dailyWaterTargetMl = 2000,
     required this.role,
     this.active = true,
     this.createdAt,
@@ -39,6 +41,11 @@ class UserModel {
   }
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
+    final weight = (json['weightKg'] as num?)?.toDouble();
+    final targetFromJson = (json['dailyWaterTargetMl'] as num?)?.toInt();
+    final computedTarget = targetFromJson ??
+        ((weight != null && weight > 0) ? (weight * 35).round() : 2000);
+
     return UserModel(
       id: (json['id'] as num?)?.toInt() ?? 0,
       email: (json['email'] as String?) ?? '',
@@ -47,9 +54,10 @@ class UserModel {
       fitnessGoal: json['fitnessGoal'] as String?,
       membershipTier: json['membershipTier'] as String?,
       heightCm: (json['heightCm'] as num?)?.toDouble(),
-      weightKg: (json['weightKg'] as num?)?.toDouble(),
+      weightKg: weight,
       age: (json['age'] as num?)?.toInt(),
       gender: json['gender'] as String?,
+      dailyWaterTargetMl: computedTarget,
       role: (json['role'] as String?) ?? 'USER',
       active: (json['active'] as bool?) ?? true,
       createdAt: json['createdAt'] as String?,
@@ -68,6 +76,7 @@ class UserModel {
       'weightKg': weightKg,
       'age': age,
       'gender': gender,
+      'dailyWaterTargetMl': dailyWaterTargetMl,
       'role': role,
       'active': active,
       'createdAt': createdAt,
@@ -85,6 +94,7 @@ class UserModel {
     double? weightKg,
     int? age,
     String? gender,
+    int? dailyWaterTargetMl,
     String? role,
     bool? active,
     String? createdAt,
@@ -100,10 +110,10 @@ class UserModel {
       weightKg: weightKg ?? this.weightKg,
       age: age ?? this.age,
       gender: gender ?? this.gender,
+      dailyWaterTargetMl: dailyWaterTargetMl ?? this.dailyWaterTargetMl,
       role: role ?? this.role,
       active: active ?? this.active,
       createdAt: createdAt ?? this.createdAt,
     );
   }
 }
-

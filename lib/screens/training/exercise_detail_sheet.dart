@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/strings.dart';
 import '../../data/models/exercise.dart';
+import '../../providers/water_provider.dart';
 import '../../services/timer_service.dart';
 import '../../widgets/exercise_image_view.dart';
 
@@ -26,20 +27,65 @@ class ExerciseDetailSheet extends StatefulWidget {
 }
 
 class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
-  int _selectedDuration = 30; // default 30s
+  late int _selectedDuration;
+  int _selectedRestWaterMl = 150;
   late final TimerService _timerService;
+  WaterProvider? _waterProvider;
 
   @override
   void initState() {
     super.initState();
+    _selectedDuration = widget.exercise.defaultDurationSec.clamp(10, 180);
     _timerService = TimerService();
     _timerService.setup(widget.exercise.name, _selectedDuration);
+    _timerService.addListener(_syncWorkoutLockState);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _waterProvider = context.read<WaterProvider>();
+  }
+
+  void _syncWorkoutLockState() {
+    final running = _timerService.isRunning;
+    Future.microtask(() {
+      _waterProvider?.setWorkoutActive(running);
+    });
   }
 
   @override
   void dispose() {
+    _timerService.removeListener(_syncWorkoutLockState);
+    _waterProvider?.setWorkoutActive(false);
     _timerService.dispose();
     super.dispose();
+  }
+
+  Future<void> _logRestWater(WaterProvider waterProvider) async {
+    try {
+      await waterProvider.logWater(
+        amountMl: _selectedRestWaterMl,
+        drinkContext: 'WORKOUT_REST',
+        exerciseName: widget.exercise.name,
+        note: 'Rest sip during ${widget.exercise.name}',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Logged +$_selectedRestWaterMl mL rest hydration (${waterProvider.todayTotalMl} / ${waterProvider.dailyTargetMl} mL today).',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not log water: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _launchYouTube(String url) async {
@@ -67,14 +113,17 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final waterProvider = context.watch<WaterProvider>();
 
     return ChangeNotifierProvider<TimerService>.value(
       value: _timerService,
       child: Consumer<TimerService>(
         builder: (context, timer, child) {
+          final isTrainingActive = timer.isRunning;
+
           return Container(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.9,
+              maxHeight: MediaQuery.of(context).size.height * 0.92,
             ),
             decoration: BoxDecoration(
               color: theme.scaffoldBackgroundColor,
@@ -83,7 +132,6 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Drag handle
                 Center(
                   child: Container(
                     margin: const EdgeInsets.only(top: 12, bottom: 8),
@@ -95,15 +143,12 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
                     ),
                   ),
                 ),
-
-                // Scrollable content
                 Flexible(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Exercise Animated GIF Header
                         ClipRRect(
                           borderRadius: BorderRadius.circular(16),
                           child: AspectRatio(
@@ -118,7 +163,6 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Title & Tags
                         Text(
                           widget.exercise.name,
                           style: theme.textTheme.headlineSmall?.copyWith(
@@ -127,7 +171,6 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
                         ),
                         const SizedBox(height: 10),
 
-                        // Filter/Meta Chips
                         Wrap(
                           spacing: 8,
                           runSpacing: 6,
@@ -151,7 +194,6 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Instructions
                         Text(
                           AppStrings.instructions,
                           style: theme.textTheme.titleSmall?.copyWith(
@@ -168,15 +210,13 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
                           ),
                           child: Text(
                             widget.exercise.instructions,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              height: 1.45,
-                            ),
+                            style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
                           ),
                         ),
                         const SizedBox(height: 16),
 
-                        // Watch on YouTube button if available
-                        if (widget.exercise.youtubeUrl != null) ...[
+                        if (widget.exercise.youtubeUrl != null &&
+                            widget.exercise.youtubeUrl!.isNotEmpty) ...[
                           OutlinedButton.icon(
                             onPressed: () => _launchYouTube(widget.exercise.youtubeUrl!),
                             icon: const Icon(Icons.play_circle_fill, color: Colors.red),
@@ -188,8 +228,17 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
                         ],
+
+                        // REST HYDRATION (100-200 mL; locked ONLY while active timer is running)
+                        _buildRestHydrationCard(
+                          context,
+                          waterProvider,
+                          isTrainingActive,
+                          colorScheme,
+                        ),
+                        const SizedBox(height: 16),
 
                         // TIMER & WORKOUT SECTION
                         _buildTimerSection(context, timer, theme, colorScheme),
@@ -201,6 +250,104 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildRestHydrationCard(
+    BuildContext context,
+    WaterProvider waterProvider,
+    bool isTrainingActive,
+    ColorScheme colorScheme,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isTrainingActive
+            ? colorScheme.errorContainer.withValues(alpha: 0.35)
+            : Colors.blue.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isTrainingActive
+              ? colorScheme.error.withValues(alpha: 0.4)
+              : Colors.blue.withValues(alpha: 0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isTrainingActive ? Icons.lock_outline : Icons.water_drop,
+                size: 20,
+                color: isTrainingActive ? colorScheme.error : Colors.blue.shade700,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Rest Break Hydration (100–200 mL)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                    color: isTrainingActive ? colorScheme.error : Colors.blue.shade800,
+                  ),
+                ),
+              ),
+              Text(
+                '${waterProvider.todayTotalMl}/${waterProvider.dailyTargetMl} mL',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            isTrainingActive
+                ? 'Locked during active training! Pause or finish your set to take a small 100–200 mL sip.'
+                : 'Take a smaller sip (100–200 mL) during rest breaks to avoid cramps & side stitches. Always unlocked even past daily target.',
+            style: TextStyle(
+              fontSize: 11.5,
+              color: isTrainingActive
+                  ? colorScheme.onErrorContainer
+                  : colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  children: [100, 150, 200].map((ml) {
+                    return ChoiceChip(
+                      label: Text('$ml mL', style: const TextStyle(fontSize: 12)),
+                      selected: _selectedRestWaterMl == ml,
+                      onSelected: isTrainingActive
+                          ? null
+                          : (v) {
+                              if (v) setState(() => _selectedRestWaterMl = ml);
+                            },
+                    );
+                  }).toList(),
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: isTrainingActive || waterProvider.isLogging
+                    ? null
+                    : () => _logRestWater(waterProvider),
+                icon: Icon(
+                  isTrainingActive ? Icons.lock : Icons.local_drink,
+                  size: 16,
+                ),
+                label: Text(isTrainingActive ? 'Locked' : 'Drink'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -309,7 +456,6 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
         ),
         child: Column(
           children: [
-            // Circular countdown & monospace text
             Stack(
               alignment: Alignment.center,
               children: [
@@ -338,7 +484,7 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
                       ),
                     ),
                     Text(
-                      timer.isPaused ? 'PAUSED' : 'REMAINING',
+                      timer.isPaused ? 'PAUSED (REST)' : 'TRAINING',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -350,8 +496,6 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
               ],
             ),
             const SizedBox(height: 20),
-
-            // Controls
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -386,7 +530,6 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
       );
     }
 
-    // IDLE: Duration selector & Start Button
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -410,8 +553,6 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
           ],
         ),
         const SizedBox(height: 8),
-
-        // Preset Chips
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [15, 30, 45, 60, 90].map((preset) {
@@ -431,8 +572,6 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
           }).toList(),
         ),
         const SizedBox(height: 8),
-
-        // Slider for custom duration (10s to 180s)
         Slider(
           value: _selectedDuration.toDouble(),
           min: 10,
@@ -447,8 +586,6 @@ class _ExerciseDetailSheetState extends State<ExerciseDetailSheet> {
           },
         ),
         const SizedBox(height: 8),
-
-        // Large Start Button
         FilledButton.icon(
           onPressed: () {
             timer.start(widget.exercise.name, _selectedDuration);

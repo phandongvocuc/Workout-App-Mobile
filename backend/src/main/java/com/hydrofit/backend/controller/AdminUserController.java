@@ -3,6 +3,7 @@ package com.hydrofit.backend.controller;
 import com.hydrofit.backend.dto.AuthDtos.AdminUserRequest;
 import com.hydrofit.backend.dto.AuthDtos.UserDto;
 import com.hydrofit.backend.model.AppUser;
+import com.hydrofit.backend.repository.AdminRepository;
 import com.hydrofit.backend.repository.AppUserRepository;
 import com.hydrofit.backend.service.SessionService;
 import jakarta.validation.Valid;
@@ -19,10 +20,16 @@ import java.util.Map;
 public class AdminUserController {
 
     private final AppUserRepository userRepository;
+    private final AdminRepository adminRepository;
     private final SessionService sessionService;
 
-    public AdminUserController(AppUserRepository userRepository, SessionService sessionService) {
+    public AdminUserController(
+            AppUserRepository userRepository,
+            AdminRepository adminRepository,
+            SessionService sessionService
+    ) {
         this.userRepository = userRepository;
+        this.adminRepository = adminRepository;
         this.sessionService = sessionService;
     }
 
@@ -76,9 +83,9 @@ public class AdminUserController {
         if (authError != null) return authError;
 
         String email = request.email().trim().toLowerCase();
-        if (SessionService.ADMIN_EMAIL.equalsIgnoreCase(email)) {
+        if (SessionService.ADMIN_EMAIL.equalsIgnoreCase(email) || adminRepository.existsByEmailIgnoreCase(email)) {
             return ResponseEntity.badRequest()
-                    .body(Map.of("message", "Cannot create a user with the reserved admin email."));
+                    .body(Map.of("message", "Cannot create a member user with an admin email."));
         }
         if (userRepository.existsByEmailIgnoreCase(email)) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -100,6 +107,11 @@ public class AdminUserController {
         user.setWeightKg(request.weightKg());
         user.setAge(request.age());
         user.setGender(blankToNull(request.gender()));
+        if (request.dailyWaterTargetMl() != null && request.dailyWaterTargetMl() > 0) {
+            user.setDailyWaterTargetMl(request.dailyWaterTargetMl());
+        } else {
+            user.recalculateWaterTarget();
+        }
         user.setRole(SessionService.ROLE_USER);
         user.setActive(request.active() == null || request.active());
 
@@ -123,9 +135,9 @@ public class AdminUserController {
         }
 
         String newEmail = request.email().trim().toLowerCase();
-        if (SessionService.ADMIN_EMAIL.equalsIgnoreCase(newEmail)) {
+        if (SessionService.ADMIN_EMAIL.equalsIgnoreCase(newEmail) || adminRepository.existsByEmailIgnoreCase(newEmail)) {
             return ResponseEntity.badRequest()
-                    .body(Map.of("message", "Cannot use the reserved admin email."));
+                    .body(Map.of("message", "Cannot use an admin email for a member account."));
         }
         if (!existing.getEmail().equalsIgnoreCase(newEmail) && userRepository.existsByEmailIgnoreCase(newEmail)) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -144,6 +156,11 @@ public class AdminUserController {
         existing.setWeightKg(request.weightKg());
         existing.setAge(request.age());
         existing.setGender(blankToNull(request.gender()));
+        if (request.dailyWaterTargetMl() != null && request.dailyWaterTargetMl() > 0) {
+            existing.setDailyWaterTargetMl(request.dailyWaterTargetMl());
+        } else {
+            existing.recalculateWaterTarget();
+        }
         if (request.active() != null) {
             existing.setActive(request.active());
         }
@@ -176,4 +193,3 @@ public class AdminUserController {
         return (value == null || value.isBlank()) ? fallback : value.trim();
     }
 }
-

@@ -186,7 +186,11 @@ class NotificationService {
 
   /// Cancel reminder by item ID
   Future<void> cancelWorkoutReminder(int itemId) async {
-    await _notificationsPlugin.cancel(itemId);
+    try {
+      await _notificationsPlugin.cancel(itemId);
+    } catch (e) {
+      debugPrint('cancelWorkoutReminder error: $e');
+    }
   }
 
   /// Resync all scheduled workouts from list
@@ -195,19 +199,22 @@ class NotificationService {
     required int leadMinutes,
     required bool notificationsEnabled,
   }) async {
-    // Cancel all previous workout reminders
-    await _notificationsPlugin.cancelAll();
+    try {
+      await _notificationsPlugin.cancelAll();
 
-    if (!notificationsEnabled) return;
+      if (!notificationsEnabled) return;
 
-    for (final item in items) {
-      if (item.id != null) {
-        await scheduleWorkoutReminder(
-          item: item,
-          leadMinutes: leadMinutes,
-          notificationsEnabled: notificationsEnabled,
-        );
+      for (final item in items) {
+        if (item.id != null) {
+          await scheduleWorkoutReminder(
+            item: item,
+            leadMinutes: leadMinutes,
+            notificationsEnabled: notificationsEnabled,
+          );
+        }
       }
+    } catch (e) {
+      debugPrint('resyncAllReminders error: $e');
     }
   }
 
@@ -216,30 +223,42 @@ class NotificationService {
     required String exerciseName,
     required Duration duration,
   }) async {
-    final scheduledDate = tz.TZDateTime.now(tz.local).add(duration);
+    try {
+      final scheduledDate = tz.TZDateTime.now(tz.local).add(duration);
 
-    await _scheduleWithFallback(
-      id: timerNotificationId,
-      title: 'Exercise Complete! 🏆',
-      body: 'You crushed "$exerciseName"! Tap to return to HydroFit.',
-      scheduledDate: scheduledDate,
-      details: _buildTimerNotificationDetails(),
-    );
+      await _scheduleWithFallback(
+        id: timerNotificationId,
+        title: 'Exercise Complete! 🏆',
+        body: 'You crushed "$exerciseName"! Tap to return to HydroFit.',
+        scheduledDate: scheduledDate,
+        details: _buildTimerNotificationDetails(),
+      );
+    } catch (e) {
+      debugPrint('scheduleTimerFallback error: $e');
+    }
   }
 
   /// Cancel fallback timer notification
   Future<void> cancelTimerFallback() async {
-    await _notificationsPlugin.cancel(timerNotificationId);
+    try {
+      await _notificationsPlugin.cancel(timerNotificationId);
+    } catch (e) {
+      debugPrint('cancelTimerFallback error: $e');
+    }
   }
 
   /// Show immediate notification when timer completes in app
   Future<void> showTimerCompleteInstant(String exerciseName) async {
-    await _notificationsPlugin.show(
-      instantTimerNotificationId,
-      'Exercise Complete! 🏆',
-      'You crushed "$exerciseName"!',
-      _buildTimerNotificationDetails(),
-    );
+    try {
+      await _notificationsPlugin.show(
+        instantTimerNotificationId,
+        'Exercise Complete! 🏆',
+        'You crushed "$exerciseName"!',
+        _buildTimerNotificationDetails(),
+      );
+    } catch (e) {
+      debugPrint('showTimerCompleteInstant error: $e');
+    }
   }
 
   Future<void> _scheduleWithFallback({
