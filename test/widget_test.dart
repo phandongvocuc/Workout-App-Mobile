@@ -33,6 +33,11 @@ void main() {
     final calories = seedMeals.map((m) => m.calories).toList();
     expect(calories.any((c) => c <= 350), isTrue);
     expect(calories.any((c) => c >= 650), isTrue);
+
+    for (final meal in seedMeals) {
+      expect(meal.sourceName.trim(), isNotEmpty);
+      expect(meal.sourceUrl.startsWith('https://'), isTrue);
+    }
   });
 
   test('App strings and branding are configured for HydroFit Gym & Fitness Center', () {

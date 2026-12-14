@@ -247,7 +247,7 @@ class _DietScreenState extends State<DietScreen> {
                                 ),
                                 const SizedBox(height: 10),
 
-                                // Bottom ingredients hint
+                                // Bottom ingredients & verified source hint
                                 Row(
                                   children: [
                                     Icon(
@@ -256,12 +256,21 @@ class _DietScreenState extends State<DietScreen> {
                                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                                     ),
                                     const SizedBox(width: 6),
-                                    Text(
-                                      '${meal.ingredients.length} ingredients • Tap for recipe',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                    Expanded(
+                                      child: Text(
+                                        '${meal.ingredients.length} ingredients • ${meal.sourceName}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
+                                        ),
                                       ),
+                                    ),
+                                    Icon(
+                                      Icons.verified_outlined,
+                                      size: 14,
+                                      color: colorScheme.primary.withValues(alpha: 0.8),
                                     ),
                                   ],
                                 ),

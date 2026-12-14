@@ -93,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
           SnackBar(
             backgroundColor: Colors.green.shade700,
             content: Text(
-              'Connected to ${auth.apiBaseUrl} • DB: ${res['database']} (${res['users']} users, ${res['admins']} admins)',
+              'SQLite Ready • ${res['database']} (${res['users']} users, ${res['admins']} admins, ${res['exercises'] ?? 0} exercises)',
             ),
           ),
         );
@@ -103,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: Theme.of(context).colorScheme.error,
-            content: Text('Connection failed: $e'),
+            content: Text('Database error: $e'),
           ),
         );
       }
@@ -112,18 +112,15 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _showServerConfigDialog() async {
-    final auth = context.read<AuthProvider>();
-    final controller = TextEditingController(text: auth.apiBaseUrl);
-
-    final result = await showDialog<String>(
+  Future<void> _showLocalDbDialog() async {
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Row(
           children: [
-            Icon(Icons.dns_outlined, size: 22),
+            Icon(Icons.storage_outlined, size: 22),
             SizedBox(width: 8),
-            Text(AppStrings.serverConfigTitle),
+            Text('Local SQLite Database'),
           ],
         ),
         content: Column(
@@ -131,57 +128,55 @@ class _LoginScreenState extends State<LoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Enter the Spring Boot backend URL running on your laptop:',
+              'HydroFit stores all accounts, schedules, exercises, water logs, and weekly goals directly in SQLite (hydrofit_local.db) on your phone — no server required.',
               style: TextStyle(fontSize: 13),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'Backend URL',
-                hintText: 'http://10.0.2.2:8081',
-                border: OutlineInputBorder(),
-              ),
+            const SizedBox(height: 14),
+            const Text(
+              'Quick-fill demo account:',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: [
                 ActionChip(
-                  label: const Text('Android Emulator'),
-                  onPressed: () => controller.text = 'http://10.0.2.2:8081',
+                  avatar: const Icon(Icons.person_outline, size: 16),
+                  label: const Text('Member Demo'),
+                  onPressed: () {
+                    setState(() {
+                      _isRegisterMode = false;
+                      _emailController.text = 'member@hydrofit.com';
+                      _passwordController.text = '123456';
+                    });
+                    Navigator.pop(ctx);
+                  },
                 ),
                 ActionChip(
-                  label: const Text('Localhost'),
-                  onPressed: () => controller.text = 'http://localhost:8081',
+                  avatar: const Icon(Icons.admin_panel_settings_outlined, size: 16),
+                  label: const Text('Admin Demo'),
+                  onPressed: () {
+                    setState(() {
+                      _isRegisterMode = false;
+                      _emailController.text = 'admin@hydrofit.com';
+                      _passwordController.text = 'admin123';
+                    });
+                    Navigator.pop(ctx);
+                  },
                 ),
               ],
             ),
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(AppStrings.cancel),
-          ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Save'),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
           ),
         ],
       ),
     );
-
-    if (result != null && result.isNotEmpty && mounted) {
-      await auth.setApiBaseUrl(result);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Server URL set to $result')),
-        );
-      }
-    }
   }
 
   @override
@@ -592,11 +587,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       TextButton.icon(
-                        onPressed: _showServerConfigDialog,
-                        icon: const Icon(Icons.settings_ethernet, size: 17),
-                        label: Text(
-                          'Server: ${auth.apiBaseUrl}',
-                          style: const TextStyle(fontSize: 11.5),
+                        onPressed: _showLocalDbDialog,
+                        icon: const Icon(Icons.storage_outlined, size: 17),
+                        label: const Text(
+                          'Local SQLite DB • Demo Accounts',
+                          style: TextStyle(fontSize: 11.5),
                         ),
                       ),
                       TextButton.icon(
@@ -607,9 +602,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 height: 14,
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
-                            : const Icon(Icons.wifi_tethering, size: 17),
+                            : const Icon(Icons.check_circle_outline, size: 17),
                         label: const Text(
-                          'Test',
+                          'Check DB',
                           style: TextStyle(fontSize: 11.5),
                         ),
                       ),

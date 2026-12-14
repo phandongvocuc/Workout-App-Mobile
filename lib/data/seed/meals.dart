@@ -17,6 +17,8 @@ const List<Meal> seedMeals = [
       '1 tsp chia seeds',
       'Dash of Ceylon cinnamon',
     ],
+    sourceName: 'Harvard T.H. Chan – The Nutrition Source',
+    sourceUrl: 'https://nutritionsource.hsph.harvard.edu/food-features/oats/',
   ),
   Meal(
     id: 'meal_b2',
@@ -33,6 +35,8 @@ const List<Meal> seedMeals = [
       'Sea salt & black pepper',
       'Squeeze of fresh lemon',
     ],
+    sourceName: 'Harvard T.H. Chan – Healthy Fats',
+    sourceUrl: 'https://nutritionsource.hsph.harvard.edu/what-should-you-eat/fats-and-cholesterol/',
   ),
   Meal(
     id: 'meal_b3',
@@ -48,6 +52,8 @@ const List<Meal> seedMeals = [
       '60g sliced fresh strawberries',
       '1 tbsp hemp hearts',
     ],
+    sourceName: 'USDA FoodData Central',
+    sourceUrl: 'https://fdc.nal.usda.gov/',
   ),
   Meal(
     id: 'meal_b4',
@@ -63,6 +69,8 @@ const List<Meal> seedMeals = [
       '1 tsp extra virgin olive oil',
       'Fresh dill & cracked pepper',
     ],
+    sourceName: 'Mayo Clinic – Healthy Recipes',
+    sourceUrl: 'https://www.mayoclinic.org/healthy-lifestyle/recipes',
   ),
   Meal(
     id: 'meal_b5',
@@ -79,6 +87,8 @@ const List<Meal> seedMeals = [
       '1 tbsp natural creamy peanut butter',
       '1 tbsp pure maple syrup',
     ],
+    sourceName: 'Academy of Nutrition and Dietetics',
+    sourceUrl: 'https://www.eatright.org/fitness/physical-activity/exercise-nutrition/timing-your-pre-and-post-workout-nutrition',
   ),
   Meal(
     id: 'meal_b6',
@@ -95,6 +105,8 @@ const List<Meal> seedMeals = [
       '4 pitted Kalamata olives',
       '1 tsp olive oil',
     ],
+    sourceName: 'Harvard T.H. Chan – Healthy Eating Plate',
+    sourceUrl: 'https://nutritionsource.hsph.harvard.edu/healthy-eating-plate/',
   ),
 
   // LUNCH
@@ -112,6 +124,8 @@ const List<Meal> seedMeals = [
       '1 tbsp tahini dressing',
       'Fresh lemon juice, oregano, garlic',
     ],
+    sourceName: 'Harvard T.H. Chan – Protein Guide',
+    sourceUrl: 'https://nutritionsource.hsph.harvard.edu/what-should-you-eat/protein/',
   ),
   Meal(
     id: 'meal_l2',
@@ -127,6 +141,8 @@ const List<Meal> seedMeals = [
       '1 tsp grass-fed butter',
       'Sea salt and cracked black pepper',
     ],
+    sourceName: 'NHS Eatwell Guide (Oily Fish & Starchy Carbs)',
+    sourceUrl: 'https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/the-eatwell-guide/',
   ),
   Meal(
     id: 'meal_l3',
@@ -143,6 +159,8 @@ const List<Meal> seedMeals = [
       '3 tbsp fresh tomato pico de gallo',
       '1/4 diced avocado',
     ],
+    sourceName: 'Mayo Clinic – Nutrition Basics',
+    sourceUrl: 'https://www.mayoclinic.org/healthy-lifestyle/nutrition-and-healthy-eating/basics/nutrition-basics/hlv-20049477',
   ),
   Meal(
     id: 'meal_l4',
@@ -159,6 +177,8 @@ const List<Meal> seedMeals = [
       '1 rib finely chopped celery',
       'Romaine lettuce leaves',
     ],
+    sourceName: 'USDA FoodData Central',
+    sourceUrl: 'https://fdc.nal.usda.gov/',
   ),
   Meal(
     id: 'meal_l5',
@@ -175,6 +195,8 @@ const List<Meal> seedMeals = [
       '1 tsp toasted sesame oil & seeds',
       'Green onions & cilantro',
     ],
+    sourceName: 'Harvard T.H. Chan – Plant Protein',
+    sourceUrl: 'https://nutritionsource.hsph.harvard.edu/what-should-you-eat/protein/',
   ),
   Meal(
     id: 'meal_l6',
@@ -190,6 +212,8 @@ const List<Meal> seedMeals = [
       '1/2 cup cherry tomatoes',
       '1 tsp olive oil with red wine vinegar',
     ],
+    sourceName: 'NHS Eatwell Guide',
+    sourceUrl: 'https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/the-eatwell-guide/',
   ),
 
   // DINNER
@@ -207,6 +231,8 @@ const List<Meal> seedMeals = [
       '1 tsp garlic herb butter',
       'Coarse sea salt & black peppercorns',
     ],
+    sourceName: 'USDA FoodData Central',
+    sourceUrl: 'https://fdc.nal.usda.gov/',
   ),
   Meal(
     id: 'meal_d2',
@@ -222,6 +248,8 @@ const List<Meal> seedMeals = [
       '1 tbsp olive oil',
       'Parsley, garlic powder, paprika',
     ],
+    sourceName: 'Mayo Clinic – Healthy Recipes',
+    sourceUrl: 'https://www.mayoclinic.org/healthy-lifestyle/recipes',
   ),
   Meal(
     id: 'meal_d3',
@@ -237,6 +265,8 @@ const List<Meal> seedMeals = [
       '20g shredded sharp cheddar',
       'Chili powder, cumin, smoked paprika',
     ],
+    sourceName: 'NHS Eatwell Guide',
+    sourceUrl: 'https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/the-eatwell-guide/',
   ),
   Meal(
     id: 'meal_d4',
@@ -252,6 +282,8 @@ const List<Meal> seedMeals = [
       '1 tbsp garlic ginger stir-fry sauce',
       '1 tsp sesame oil',
     ],
+    sourceName: 'Harvard T.H. Chan – Healthy Eating Plate',
+    sourceUrl: 'https://nutritionsource.hsph.harvard.edu/healthy-eating-plate/',
   ),
   Meal(
     id: 'meal_d5',
@@ -267,6 +299,8 @@ const List<Meal> seedMeals = [
       '25g grated parmesan cheese',
       'Fresh basil & garlic',
     ],
+    sourceName: 'Academy of Nutrition and Dietetics',
+    sourceUrl: 'https://www.eatright.org/fitness/physical-activity/exercise-nutrition/timing-your-pre-and-post-workout-nutrition',
   ),
   Meal(
     id: 'meal_d6',
@@ -282,6 +316,8 @@ const List<Meal> seedMeals = [
       '1 tbsp grass-fed garlic butter',
       'Squeeze of fresh lemon & red chili flakes',
     ],
+    sourceName: 'USDA FoodData Central',
+    sourceUrl: 'https://fdc.nal.usda.gov/',
   ),
   Meal(
     id: 'meal_d7',
@@ -297,6 +333,8 @@ const List<Meal> seedMeals = [
       '1 cup baby spinach',
       'Garam masala, turmeric, ginger',
     ],
+    sourceName: 'Harvard T.H. Chan – Protein & Legumes',
+    sourceUrl: 'https://nutritionsource.hsph.harvard.edu/what-should-you-eat/protein/',
   ),
 
   // SNACK
@@ -312,6 +350,8 @@ const List<Meal> seedMeals = [
       '2 tbsp raw almond butter',
       'Sprinkle of ground cinnamon',
     ],
+    sourceName: 'Mayo Clinic – Nutrition Basics',
+    sourceUrl: 'https://www.mayoclinic.org/healthy-lifestyle/nutrition-and-healthy-eating/basics/nutrition-basics/hlv-20049477',
   ),
   Meal(
     id: 'meal_s2',
@@ -326,6 +366,8 @@ const List<Meal> seedMeals = [
       '150ml unsweetened almond milk',
       'Ice cubes',
     ],
+    sourceName: 'Academy of Nutrition and Dietetics',
+    sourceUrl: 'https://www.eatright.org/fitness/physical-activity/exercise-nutrition/timing-your-pre-and-post-workout-nutrition',
   ),
   Meal(
     id: 'meal_s3',
@@ -339,6 +381,8 @@ const List<Meal> seedMeals = [
       '20g whole raw almonds',
       '2 pitted Medjool dates',
     ],
+    sourceName: 'Harvard T.H. Chan – Healthy Fats',
+    sourceUrl: 'https://nutritionsource.hsph.harvard.edu/what-should-you-eat/fats-and-cholesterol/',
   ),
   Meal(
     id: 'meal_s4',
@@ -352,6 +396,8 @@ const List<Meal> seedMeals = [
       '60g fresh avocado guacamole',
       'Everything bagel seasoning',
     ],
+    sourceName: 'USDA FoodData Central',
+    sourceUrl: 'https://fdc.nal.usda.gov/',
   ),
   Meal(
     id: 'meal_s5',
@@ -366,6 +412,8 @@ const List<Meal> seedMeals = [
       '1/2 sliced banana',
       'Drizzle of raw honey',
     ],
+    sourceName: 'Academy of Nutrition and Dietetics',
+    sourceUrl: 'https://www.eatright.org/fitness/physical-activity/exercise-nutrition/timing-your-pre-and-post-workout-nutrition',
   ),
   Meal(
     id: 'meal_s6',
@@ -381,6 +429,8 @@ const List<Meal> seedMeals = [
       '4 tbsp unsweetened oat milk',
       '10g 70% dark chocolate chips',
     ],
+    sourceName: 'USDA FoodData Central',
+    sourceUrl: 'https://fdc.nal.usda.gov/',
   ),
 ];
 

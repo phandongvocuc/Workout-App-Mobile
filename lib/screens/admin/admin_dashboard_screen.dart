@@ -213,7 +213,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           children: [
             Text('HydroFit Admin Portal'),
             Text(
-              'PostgreSQL (workout_app) • Members & Exercises',
+              'Local SQLite (hydrofit_local.db) • Members & Exercises',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
             ),
           ],

@@ -305,10 +305,10 @@ class _AccountScreenState extends State<AccountScreen>
             ),
             const SizedBox(height: 24),
 
-            // SECTION 0C: WATER HISTORY (PostgreSQL)
+            // SECTION 0C: WATER HISTORY (SQLite)
             _buildSectionHeader(
               icon: Icons.water_drop_outlined,
-              title: 'Water Intake History (PostgreSQL)',
+              title: 'Water Intake History (SQLite)',
               colorScheme: colorScheme,
             ),
             Card(
@@ -652,7 +652,7 @@ class _AccountScreenState extends State<AccountScreen>
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Text(
-                            'Spring Boot + PostgreSQL (workout_app)',
+                            'On-device SQLite (hydrofit_local.db)',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,

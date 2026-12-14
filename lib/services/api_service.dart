@@ -1,12 +1,9 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-import 'package:http/http.dart' as http;
 import '../data/models/daily_goal_history.dart';
 import '../data/models/exercise.dart';
 import '../data/models/schedule_item.dart';
 import '../data/models/user_model.dart';
 import '../data/models/water_history.dart';
+import 'local_database_service.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -30,11 +27,14 @@ class LoginResult {
   });
 }
 
+/// Facade backed 100% by local SQLite ([LocalDatabaseService]) on the device,
+/// so the APK works completely standalone without any backend server.
 class ApiService {
   String _baseUrl;
-  static const Duration _timeout = Duration(seconds: 15);
+  final LocalDatabaseService _localDb = LocalDatabaseService.instance;
 
-  ApiService(String baseUrl) : _baseUrl = _normalizeUrl(baseUrl);
+  ApiService([String baseUrl = 'sqlite://hydrofit_local.db'])
+      : _baseUrl = _normalizeUrl(baseUrl);
 
   String get baseUrl => _baseUrl;
 
@@ -50,20 +50,7 @@ class ApiService {
     return trimmed;
   }
 
-  Map<String, String> _headers({String? token}) {
-    return {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-    };
-  }
-
-  Future<Map<String, dynamic>> checkHealth() async {
-    final response = await _send(
-      () => http.get(Uri.parse('$_baseUrl/api/auth/health'), headers: _headers()),
-    );
-    return _decodeMap(response);
-  }
+  Future<Map<String, dynamic>> checkHealth() => _localDb.checkHealth();
 
   Future<LoginResult> register({
     required String email,
@@ -75,75 +62,30 @@ class ApiService {
     double? weightKg,
     int? age,
     String? gender,
-  }) async {
-    final response = await _send(
-      () => http.post(
-        Uri.parse('$_baseUrl/api/auth/register'),
-        headers: _headers(),
-        body: jsonEncode({
-          'email': email.trim(),
-          'password': password,
-          'fullName': fullName.trim(),
-          'phone': phone?.trim(),
-          'fitnessGoal': fitnessGoal,
-          'heightCm': heightCm,
-          'weightKg': weightKg,
-          'age': age,
-          'gender': gender,
-        }),
-      ),
-    );
-
-    final data = _decodeMap(response);
-    return LoginResult(
-      token: data['token'] as String,
-      role: data['role'] as String,
-      user: UserModel.fromJson(Map<String, dynamic>.from(data['user'] as Map)),
+  }) {
+    return _localDb.register(
+      email: email,
+      password: password,
+      fullName: fullName,
+      phone: phone,
+      fitnessGoal: fitnessGoal,
+      heightCm: heightCm,
+      weightKg: weightKg,
+      age: age,
+      gender: gender,
     );
   }
 
   Future<LoginResult> login({
     required String email,
     required String password,
-  }) async {
-    final response = await _send(
-      () => http.post(
-        Uri.parse('$_baseUrl/api/auth/login'),
-        headers: _headers(),
-        body: jsonEncode({'email': email.trim(), 'password': password}),
-      ),
-    );
-
-    final data = _decodeMap(response);
-    return LoginResult(
-      token: data['token'] as String,
-      role: data['role'] as String,
-      user: UserModel.fromJson(Map<String, dynamic>.from(data['user'] as Map)),
-    );
+  }) {
+    return _localDb.login(email: email, password: password);
   }
 
-  Future<void> logout(String token) async {
-    try {
-      await _send(
-        () => http.post(
-          Uri.parse('$_baseUrl/api/auth/logout'),
-          headers: _headers(token: token),
-        ),
-      );
-    } catch (_) {
-      // Ignore network errors on logout so local session still clears
-    }
-  }
+  Future<void> logout(String token) async {}
 
-  Future<UserModel> fetchMe(String token) async {
-    final response = await _send(
-      () => http.get(
-        Uri.parse('$_baseUrl/api/auth/me'),
-        headers: _headers(token: token),
-      ),
-    );
-    return UserModel.fromJson(_decodeMap(response));
-  }
+  Future<UserModel> fetchMe(String token) => _localDb.fetchMe(token);
 
   Future<UserModel> updateMyProfile({
     required String token,
@@ -156,42 +98,24 @@ class ApiService {
     String? gender,
     int? dailyWaterTargetMl,
     String? password,
-  }) async {
-    final body = <String, dynamic>{
-      'fullName': fullName.trim(),
-      'phone': phone?.trim(),
-      'fitnessGoal': fitnessGoal,
-      'heightCm': heightCm,
-      'weightKg': weightKg,
-      'age': age,
-      'gender': gender,
-      if (dailyWaterTargetMl != null) 'dailyWaterTargetMl': dailyWaterTargetMl,
-      if (password != null && password.isNotEmpty) 'password': password,
-    };
-
-    final response = await _send(
-      () => http.put(
-        Uri.parse('$_baseUrl/api/users/me'),
-        headers: _headers(token: token),
-        body: jsonEncode(body),
-      ),
+  }) {
+    return _localDb.updateMyProfile(
+      token: token,
+      fullName: fullName,
+      phone: phone,
+      fitnessGoal: fitnessGoal,
+      heightCm: heightCm,
+      weightKg: weightKg,
+      age: age,
+      gender: gender,
+      dailyWaterTargetMl: dailyWaterTargetMl,
+      password: password,
     );
-    return UserModel.fromJson(_decodeMap(response));
   }
 
   // ==================== ADMIN USER CRUD ====================
-  Future<List<UserModel>> adminListUsers(String token) async {
-    final response = await _send(
-      () => http.get(
-        Uri.parse('$_baseUrl/api/admin/users'),
-        headers: _headers(token: token),
-      ),
-    );
-    final decoded = jsonDecode(response.body) as List<dynamic>;
-    return decoded
-        .map((e) => UserModel.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
-  }
+  Future<List<UserModel>> adminListUsers(String token) =>
+      _localDb.adminListUsers(token);
 
   Future<UserModel> adminCreateUser({
     required String token,
@@ -206,27 +130,21 @@ class ApiService {
     int? age,
     String? gender,
     bool active = true,
-  }) async {
-    final response = await _send(
-      () => http.post(
-        Uri.parse('$_baseUrl/api/admin/users'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          'email': email.trim(),
-          'password': password,
-          'fullName': fullName.trim(),
-          'phone': phone?.trim(),
-          'fitnessGoal': fitnessGoal,
-          'membershipTier': membershipTier,
-          'heightCm': heightCm,
-          'weightKg': weightKg,
-          'age': age,
-          'gender': gender,
-          'active': active,
-        }),
-      ),
+  }) {
+    return _localDb.adminCreateUser(
+      token: token,
+      email: email,
+      password: password,
+      fullName: fullName,
+      phone: phone,
+      fitnessGoal: fitnessGoal,
+      membershipTier: membershipTier,
+      heightCm: heightCm,
+      weightKg: weightKg,
+      age: age,
+      gender: gender,
+      active: active,
     );
-    return UserModel.fromJson(_decodeMap(response));
   }
 
   Future<UserModel> adminUpdateUser({
@@ -243,61 +161,40 @@ class ApiService {
     int? age,
     String? gender,
     required bool active,
-  }) async {
-    final response = await _send(
-      () => http.put(
-        Uri.parse('$_baseUrl/api/admin/users/$id'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          'email': email.trim(),
-          if (password != null && password.isNotEmpty) 'password': password,
-          'fullName': fullName.trim(),
-          'phone': phone?.trim(),
-          'fitnessGoal': fitnessGoal,
-          'membershipTier': membershipTier,
-          'heightCm': heightCm,
-          'weightKg': weightKg,
-          'age': age,
-          'gender': gender,
-          'active': active,
-        }),
-      ),
+  }) {
+    return _localDb.adminUpdateUser(
+      token: token,
+      id: id,
+      email: email,
+      password: password,
+      fullName: fullName,
+      phone: phone,
+      fitnessGoal: fitnessGoal,
+      membershipTier: membershipTier,
+      heightCm: heightCm,
+      weightKg: weightKg,
+      age: age,
+      gender: gender,
+      active: active,
     );
-    return UserModel.fromJson(_decodeMap(response));
   }
 
   Future<void> adminDeleteUser({
     required String token,
     required int id,
-  }) async {
-    await _send(
-      () => http.delete(
-        Uri.parse('$_baseUrl/api/admin/users/$id'),
-        headers: _headers(token: token),
-      ),
-    );
+  }) {
+    return _localDb.adminDeleteUser(token: token, id: id);
   }
 
-  // ==================== EXERCISES (USER READ-ONLY, ADMIN CRUD) ====================
+  // ==================== EXERCISES ====================
   Future<List<Exercise>> fetchExercises({
     String? muscleGroup,
     String? equipment,
-  }) async {
-    final query = <String, String>{};
-    if (muscleGroup != null && muscleGroup.isNotEmpty && muscleGroup != 'All') {
-      query['muscleGroup'] = muscleGroup;
-    }
-    if (equipment != null && equipment.isNotEmpty && equipment != 'All') {
-      query['equipment'] = equipment;
-    }
-    final uri = Uri.parse('$_baseUrl/api/exercises')
-        .replace(queryParameters: query.isEmpty ? null : query);
-
-    final response = await _send(() => http.get(uri, headers: _headers()));
-    final decoded = jsonDecode(response.body) as List<dynamic>;
-    return decoded
-        .map((e) => Exercise.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
+  }) {
+    return _localDb.fetchExercises(
+      muscleGroup: muscleGroup,
+      equipment: equipment,
+    );
   }
 
   Future<Exercise> adminCreateExercise({
@@ -312,26 +209,20 @@ class ApiService {
     required String instructions,
     int defaultDurationSec = 30,
     double? caloriesPerMin,
-  }) async {
-    final response = await _send(
-      () => http.post(
-        Uri.parse('$_baseUrl/api/admin/exercises'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          if (code != null && code.trim().isNotEmpty) 'code': code.trim(),
-          'name': name.trim(),
-          'muscleGroup': muscleGroup.trim(),
-          'exerciseType': exerciseType.trim(),
-          'equipment': equipment.trim(),
-          'imageUrl': imageUrl.trim(),
-          'youtubeUrl': youtubeUrl?.trim(),
-          'instructions': instructions.trim(),
-          'defaultDurationSec': defaultDurationSec,
-          if (caloriesPerMin != null) 'caloriesPerMin': caloriesPerMin,
-        }),
-      ),
+  }) {
+    return _localDb.adminCreateExercise(
+      token: token,
+      code: code,
+      name: name,
+      muscleGroup: muscleGroup,
+      exerciseType: exerciseType,
+      equipment: equipment,
+      imageUrl: imageUrl,
+      youtubeUrl: youtubeUrl,
+      instructions: instructions,
+      defaultDurationSec: defaultDurationSec,
+      caloriesPerMin: caloriesPerMin,
     );
-    return Exercise.fromJson(_decodeMap(response));
   }
 
   Future<Exercise> adminUpdateExercise({
@@ -347,50 +238,33 @@ class ApiService {
     required String instructions,
     int defaultDurationSec = 30,
     double? caloriesPerMin,
-  }) async {
-    final response = await _send(
-      () => http.put(
-        Uri.parse('$_baseUrl/api/admin/exercises/$id'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          if (code != null && code.trim().isNotEmpty) 'code': code.trim(),
-          'name': name.trim(),
-          'muscleGroup': muscleGroup.trim(),
-          'exerciseType': exerciseType.trim(),
-          'equipment': equipment.trim(),
-          'imageUrl': imageUrl.trim(),
-          'youtubeUrl': youtubeUrl?.trim(),
-          'instructions': instructions.trim(),
-          'defaultDurationSec': defaultDurationSec,
-          if (caloriesPerMin != null) 'caloriesPerMin': caloriesPerMin,
-        }),
-      ),
+  }) {
+    return _localDb.adminUpdateExercise(
+      token: token,
+      id: id,
+      code: code,
+      name: name,
+      muscleGroup: muscleGroup,
+      exerciseType: exerciseType,
+      equipment: equipment,
+      imageUrl: imageUrl,
+      youtubeUrl: youtubeUrl,
+      instructions: instructions,
+      defaultDurationSec: defaultDurationSec,
+      caloriesPerMin: caloriesPerMin,
     );
-    return Exercise.fromJson(_decodeMap(response));
   }
 
   Future<void> adminDeleteExercise({
     required String token,
     required int id,
-  }) async {
-    await _send(
-      () => http.delete(
-        Uri.parse('$_baseUrl/api/admin/exercises/$id'),
-        headers: _headers(token: token),
-      ),
-    );
+  }) {
+    return _localDb.adminDeleteExercise(token: token, id: id);
   }
 
   // ==================== WATER HISTORY ====================
-  Future<WaterSummary> fetchWaterHistory(String token) async {
-    final response = await _send(
-      () => http.get(
-        Uri.parse('$_baseUrl/api/water-history'),
-        headers: _headers(token: token),
-      ),
-    );
-    return WaterSummary.fromJson(_decodeMap(response));
-  }
+  Future<WaterSummary> fetchWaterHistory(String token) =>
+      _localDb.fetchWaterHistory(token);
 
   Future<WaterHistoryEntry> logWaterIntake({
     required String token,
@@ -398,60 +272,32 @@ class ApiService {
     required String drinkContext,
     String? exerciseName,
     String? note,
-  }) async {
-    final response = await _send(
-      () => http.post(
-        Uri.parse('$_baseUrl/api/water-history'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          'amountMl': amountMl,
-          'drinkContext': drinkContext,
-          'exerciseName': exerciseName,
-          'note': note,
-        }),
-      ),
+  }) {
+    return _localDb.logWaterIntake(
+      token: token,
+      amountMl: amountMl,
+      drinkContext: drinkContext,
+      exerciseName: exerciseName,
+      note: note,
     );
-    return WaterHistoryEntry.fromJson(_decodeMap(response));
   }
 
   Future<void> deleteWaterLog({
     required String token,
     required int id,
-  }) async {
-    await _send(
-      () => http.delete(
-        Uri.parse('$_baseUrl/api/water-history/$id'),
-        headers: _headers(token: token),
-      ),
-    );
+  }) {
+    return _localDb.deleteWaterLog(token: token, id: id);
   }
 
-  // ==================== DAILY GOAL HISTORY (WEEKLY) ====================
-  Future<List<WeekOverview>> fetchWeeksOverview(String token) async {
-    final response = await _send(
-      () => http.get(
-        Uri.parse('$_baseUrl/api/daily-goals/weeks'),
-        headers: _headers(token: token),
-      ),
-    );
-    final decoded = jsonDecode(response.body) as List<dynamic>;
-    return decoded
-        .map((e) => WeekOverview.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
-  }
+  // ==================== DAILY GOAL HISTORY ====================
+  Future<List<WeekOverview>> fetchWeeksOverview(String token) =>
+      _localDb.fetchWeeksOverview(token);
 
   Future<WeeklyGoalSummary> fetchWeeklyGoals({
     required String token,
     String? weekStart,
-  }) async {
-    final uri = Uri.parse('$_baseUrl/api/daily-goals').replace(
-      queryParameters:
-          (weekStart != null && weekStart.isNotEmpty) ? {'weekStart': weekStart} : null,
-    );
-    final response = await _send(
-      () => http.get(uri, headers: _headers(token: token)),
-    );
-    return WeeklyGoalSummary.fromJson(_decodeMap(response));
+  }) {
+    return _localDb.fetchWeeklyGoals(token: token, weekStart: weekStart);
   }
 
   Future<DailyGoalEntry> createDailyGoal({
@@ -465,25 +311,19 @@ class ApiService {
     String intensityLevel = 'MEDIUM',
     String status = 'PLANNED',
     String? notes,
-  }) async {
-    final response = await _send(
-      () => http.post(
-        Uri.parse('$_baseUrl/api/daily-goals'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          'weekStartDate': weekStartDate,
-          'dayOfWeek': dayOfWeek,
-          'goalTitle': goalTitle.trim(),
-          'targetDurationMin': targetDurationMin,
-          'targetExercises': targetExercises,
-          'completedExercises': completedExercises,
-          'intensityLevel': intensityLevel,
-          'status': status,
-          'notes': notes?.trim(),
-        }),
-      ),
+  }) {
+    return _localDb.createDailyGoal(
+      token: token,
+      weekStartDate: weekStartDate,
+      dayOfWeek: dayOfWeek,
+      goalTitle: goalTitle,
+      targetDurationMin: targetDurationMin,
+      targetExercises: targetExercises,
+      completedExercises: completedExercises,
+      intensityLevel: intensityLevel,
+      status: status,
+      notes: notes,
     );
-    return DailyGoalEntry.fromJson(_decodeMap(response));
   }
 
   Future<DailyGoalEntry> updateDailyGoal({
@@ -498,73 +338,38 @@ class ApiService {
     required String intensityLevel,
     required String status,
     String? notes,
-  }) async {
-    final response = await _send(
-      () => http.put(
-        Uri.parse('$_baseUrl/api/daily-goals/$id'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          'weekStartDate': weekStartDate,
-          'dayOfWeek': dayOfWeek,
-          'goalTitle': goalTitle.trim(),
-          'targetDurationMin': targetDurationMin,
-          'targetExercises': targetExercises,
-          'completedExercises': completedExercises,
-          'intensityLevel': intensityLevel,
-          'status': status,
-          'notes': notes?.trim(),
-        }),
-      ),
+  }) {
+    return _localDb.updateDailyGoal(
+      token: token,
+      id: id,
+      weekStartDate: weekStartDate,
+      dayOfWeek: dayOfWeek,
+      goalTitle: goalTitle,
+      targetDurationMin: targetDurationMin,
+      targetExercises: targetExercises,
+      completedExercises: completedExercises,
+      intensityLevel: intensityLevel,
+      status: status,
+      notes: notes,
     );
-    return DailyGoalEntry.fromJson(_decodeMap(response));
   }
 
   Future<void> deleteDailyGoal({
     required String token,
     required int id,
-  }) async {
-    await _send(
-      () => http.delete(
-        Uri.parse('$_baseUrl/api/daily-goals/$id'),
-        headers: _headers(token: token),
-      ),
-    );
+  }) {
+    return _localDb.deleteDailyGoal(token: token, id: id);
   }
 
-  // ==================== WEEKLY SCHEDULE (PER-USER IN POSTGRESQL) ====================
-  Future<List<ScheduleItem>> fetchWeeklySchedules(String token) async {
-    final response = await _send(
-      () => http.get(
-        Uri.parse('$_baseUrl/api/weekly-schedules'),
-        headers: _headers(token: token),
-      ),
-    );
-    final decoded = jsonDecode(response.body) as List<dynamic>;
-    return decoded
-        .map((e) => ScheduleItem.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
-  }
+  // ==================== WEEKLY SCHEDULE ====================
+  Future<List<ScheduleItem>> fetchWeeklySchedules(String token) =>
+      _localDb.fetchWeeklySchedules(token);
 
   Future<ScheduleItem> createWeeklySchedule({
     required String token,
     required ScheduleItem item,
-  }) async {
-    final response = await _send(
-      () => http.post(
-        Uri.parse('$_baseUrl/api/weekly-schedules'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          'dayOfWeek': item.dayOfWeek,
-          'timeHour': item.timeHour,
-          'timeMinute': item.timeMinute,
-          'title': item.title,
-          'description': item.description,
-          'exerciseIds': item.exerciseIds,
-          'restSecondsList': item.restSecondsList,
-        }),
-      ),
-    );
-    return ScheduleItem.fromJson(_decodeMap(response));
+  }) {
+    return _localDb.createWeeklySchedule(token: token, item: item);
   }
 
   Future<List<ScheduleItem>> createWeeklyScheduleBatch({
@@ -576,60 +381,31 @@ class ApiService {
     String? description,
     required List<String> exerciseIds,
     required List<int> restSecondsList,
-  }) async {
-    final response = await _send(
-      () => http.post(
-        Uri.parse('$_baseUrl/api/weekly-schedules/batch'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          'daysOfWeek': daysOfWeek,
-          'timeHour': timeHour,
-          'timeMinute': timeMinute,
-          'title': title,
-          'description': description,
-          'exerciseIds': exerciseIds,
-          'restSecondsList': restSecondsList,
-        }),
-      ),
+  }) {
+    return _localDb.createWeeklyScheduleBatch(
+      token: token,
+      daysOfWeek: daysOfWeek,
+      timeHour: timeHour,
+      timeMinute: timeMinute,
+      title: title,
+      description: description,
+      exerciseIds: exerciseIds,
+      restSecondsList: restSecondsList,
     );
-    final decoded = jsonDecode(response.body) as List<dynamic>;
-    return decoded
-        .map((e) => ScheduleItem.fromJson(Map<String, dynamic>.from(e as Map)))
-        .toList();
   }
 
   Future<ScheduleItem> updateWeeklySchedule({
     required String token,
     required ScheduleItem item,
-  }) async {
-    final response = await _send(
-      () => http.put(
-        Uri.parse('$_baseUrl/api/weekly-schedules/${item.id}'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          'dayOfWeek': item.dayOfWeek,
-          'timeHour': item.timeHour,
-          'timeMinute': item.timeMinute,
-          'title': item.title,
-          'description': item.description,
-          'exerciseIds': item.exerciseIds,
-          'restSecondsList': item.restSecondsList,
-        }),
-      ),
-    );
-    return ScheduleItem.fromJson(_decodeMap(response));
+  }) {
+    return _localDb.updateWeeklySchedule(token: token, item: item);
   }
 
   Future<void> deleteWeeklySchedule({
     required String token,
     required int id,
-  }) async {
-    await _send(
-      () => http.delete(
-        Uri.parse('$_baseUrl/api/weekly-schedules/$id'),
-        headers: _headers(token: token),
-      ),
-    );
+  }) {
+    return _localDb.deleteWeeklySchedule(token: token, id: id);
   }
 
   Future<void> completeWorkoutSessionProgress({
@@ -637,61 +413,12 @@ class ApiService {
     required int scheduleId,
     required int completedExercises,
     required int totalExercises,
-  }) async {
-    await _send(
-      () => http.post(
-        Uri.parse('$_baseUrl/api/weekly-schedules/$scheduleId/complete-progress'),
-        headers: _headers(token: token),
-        body: jsonEncode({
-          'completedExercises': completedExercises,
-          'totalExercises': totalExercises,
-        }),
-      ),
+  }) {
+    return _localDb.completeWorkoutSessionProgress(
+      token: token,
+      scheduleId: scheduleId,
+      completedExercises: completedExercises,
+      totalExercises: totalExercises,
     );
-  }
-
-  // ==================== HTTP HELPER ====================
-  Future<http.Response> _send(Future<http.Response> Function() requestFn) async {
-    try {
-      final response = await requestFn().timeout(_timeout);
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response;
-      }
-      throw ApiException(
-        _extractErrorMessage(response),
-        statusCode: response.statusCode,
-      );
-    } on ApiException {
-      rethrow;
-    } on TimeoutException {
-      throw ApiException(
-        'Connection timed out. Make sure the HydroFit Spring Boot server is running at $_baseUrl.',
-      );
-    } on SocketException {
-      throw ApiException(
-        'Cannot reach server at $_baseUrl. Check your server URL and ensure Spring Boot is running.',
-      );
-    } on http.ClientException {
-      throw ApiException(
-        'Network error connecting to $_baseUrl. Check your server URL and Wi-Fi.',
-      );
-    } catch (e) {
-      throw ApiException('Unexpected error: $e');
-    }
-  }
-
-  Map<String, dynamic> _decodeMap(http.Response response) {
-    if (response.body.isEmpty) return {};
-    return Map<String, dynamic>.from(jsonDecode(response.body) as Map);
-  }
-
-  String _extractErrorMessage(http.Response response) {
-    try {
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map && decoded['message'] is String) {
-        return decoded['message'] as String;
-      }
-    } catch (_) {}
-    return 'Request failed (HTTP ${response.statusCode})';
   }
 }

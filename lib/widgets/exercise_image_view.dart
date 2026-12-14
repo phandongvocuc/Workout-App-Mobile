@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/repositories/prefs_repository.dart';
@@ -72,10 +73,6 @@ class ExerciseImageView extends StatelessWidget {
     return false;
   }
 
-  String _buildLocalProxyUrl(String baseUrl, String localPath) {
-    return '$baseUrl/api/media/local?path=${Uri.encodeComponent(localPath.trim())}';
-  }
-
   Widget _buildPlaceholder(ColorScheme colorScheme) {
     return Container(
       height: height,
@@ -140,7 +137,6 @@ class ExerciseImageView extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final trimmed = assetPath.trim();
-    final baseUrl = _resolveBaseUrl(context);
 
     if (trimmed.isEmpty) {
       return _buildPlaceholder(colorScheme);
@@ -151,25 +147,34 @@ class ExerciseImageView extends StatelessWidget {
     }
 
     if (_isBackendRelativeUrl(trimmed)) {
+      final baseUrl = _resolveBaseUrl(context);
       return _buildNetworkImage('$baseUrl$trimmed', colorScheme);
     }
 
     if (_isLocalMachinePath(trimmed)) {
-      return _buildNetworkImage(_buildLocalProxyUrl(baseUrl, trimmed), colorScheme);
+      final filePath = trimmed.startsWith('file://')
+          ? Uri.parse(trimmed).toFilePath()
+          : trimmed;
+      final file = File(filePath);
+      if (file.existsSync()) {
+        return Image.file(
+          file,
+          height: height,
+          width: width,
+          fit: fit,
+          errorBuilder: (_, __, ___) => _buildPlaceholder(colorScheme),
+        );
+      }
+      return _buildPlaceholder(colorScheme);
     }
 
-    // Bundled asset first; if missing in APK, fall back to backend local-media proxy
+    // Bundled asset inside APK; fall back gracefully to muscle icon card if missing
     return Image.asset(
       trimmed,
       height: height,
       width: width,
       fit: fit,
-      errorBuilder: (context, error, stackTrace) {
-        return _buildNetworkImage(
-          _buildLocalProxyUrl(baseUrl, trimmed),
-          colorScheme,
-        );
-      },
+      errorBuilder: (context, error, stackTrace) => _buildPlaceholder(colorScheme),
     );
   }
 }
